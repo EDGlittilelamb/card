@@ -9,6 +9,8 @@ public class Grid : MonoBehaviour {
         EMPTY,
         NORMAL,
         ROW,
+        COLUMN_CLEAR,
+        RAINBOW,
     }
 
     [System.Serializable]
@@ -17,6 +19,21 @@ public class Grid : MonoBehaviour {
         public CodeType type;
         public GameObject codePrefab;
     }
+
+    public struct MatchResult
+    {
+        public List<CodePrefab> matchedCodes;
+        public int matchCount;
+        public CodeColor.ColorType colorType;
+        public int centerX;
+        public int centerY;
+        public bool isRainbow;
+        public bool isColumnClear;
+    }
+
+    public Sprite rainbowSprite;
+
+    public bool isTestMode = false;
 
     public float fillTime = 0.1f;
 
@@ -182,20 +199,111 @@ public class Grid : MonoBehaviour {
         return isNeed;
     }
 
-    //清除所有满足消除条件的的方块
+    public void ClearColumn(int columnX)
+    {
+        for (int y = 0; y < Grid_V; y++)
+        {
+            if (gridCodes[columnX, y].getCodeType != CodeType.EMPTY)
+            {
+                CodePrefab originalCode = gridCodes[columnX, y];
+                scoreManager(1);
+                SpawnNewPiece(columnX, y, CodeType.EMPTY);
+                originalCode.ClearCode();
+            }
+        }
+    }
+
+    public void Clear6x6Area(int centerX, int centerY)
+    {
+        int startX = Mathf.Max(0, centerX - 2);
+        int endX = Mathf.Min(Grid_H - 1, centerX + 3);
+        int startY = Mathf.Max(0, centerY - 2);
+        int endY = Mathf.Min(Grid_V - 1, centerY + 3);
+
+        for (int x = startX; x <= endX; x++)
+        {
+            for (int y = startY; y <= endY; y++)
+            {
+                if (gridCodes[x, y].getCodeType != CodeType.EMPTY)
+                {
+                    CodePrefab originalCode = gridCodes[x, y];
+                    scoreManager(1);
+                    SpawnNewPiece(x, y, CodeType.EMPTY);
+                    originalCode.ClearCode();
+                }
+            }
+        }
+    }
+
+    public void SpawnSpecialCode(int x, int y, CodeType specialType, CodeColor.ColorType colorType)
+    {
+        if (gridCodes[x, y].getCodeType != CodeType.EMPTY)
+        {
+            Destroy(gridCodes[x, y].gameObject);
+        }
+
+        GameObject code = Instantiate(piecePrefabDict[CodeType.NORMAL], NumToVector(x, y), Quaternion.identity);
+        code.transform.parent = transform;
+
+        CodePrefab codePrefab = code.GetComponent<CodePrefab>();
+        codePrefab.initPos(x, y, this, specialType);
+
+        if (specialType == CodeType.RAINBOW)
+        {
+            codePrefab.getColorComponent.SetRainbowSprite(rainbowSprite);
+        }
+        else
+        {
+            codePrefab.getColorComponent.setSprite(colorType);
+        }
+
+        gridCodes[x, y] = codePrefab;
+    }
+
     public bool clearAllCode() {
         bool isClear = false;
+        HashSet<CodePrefab> processedCodes = new HashSet<CodePrefab>();
+        
         for (int x = 0; x < Grid_H; x ++) {
             for (int y = 0; y < Grid_V; y++)
             {
-                if (gridCodes[x, y].getCodeType != CodeType.EMPTY) {
-                    List<CodePrefab> cle = getMatch(gridCodes[x , y] , x , y);
-                    if (cle.Count > 0) {
+                if (gridCodes[x, y].getCodeType != CodeType.EMPTY && !processedCodes.Contains(gridCodes[x, y])) {
+                    MatchResult result = getMatchResult(gridCodes[x , y] , x , y);
+                    if (result.matchedCodes.Count > 0) {
                         isClear = true;
-                        scoreManager(cle.Count);
-                        foreach (CodePrefab c in cle) {
+                        scoreManager(result.matchCount);
+                        
+                        int spawnX = result.centerX;
+                        int spawnY = result.centerY;
+                        bool spawnSpecial = false;
+                        CodeType specialType = CodeType.NORMAL;
+
+                        if (result.isRainbow)
+                        {
+                            spawnSpecial = true;
+                            specialType = CodeType.RAINBOW;
+                        }
+                        else if (result.isColumnClear)
+                        {
+                            spawnSpecial = true;
+                            specialType = CodeType.COLUMN_CLEAR;
+                        }
+
+                        foreach (CodePrefab c in result.matchedCodes) {
+                            processedCodes.Add(c);
+                            
+                            if (spawnSpecial && c.getX == spawnX && c.getY == spawnY)
+                            {
+                                continue;
+                            }
+                            
                             SpawnNewPiece(c.getX, c.getY, CodeType.EMPTY);
                             c.ClearCode();
+                        }
+
+                        if (spawnSpecial)
+                        {
+                            SpawnSpecialCode(spawnX, spawnY, specialType, result.colorType);
                         }
                     }
                 }
@@ -205,40 +313,23 @@ public class Grid : MonoBehaviour {
         return isClear;
     }
 
-    //匹配当前指定对象是否有消除的对象
-    public List<CodePrefab> getMatch(CodePrefab code , int x , int y) {
-        List<CodePrefab> codeMatch = new List<CodePrefab>();
+    public MatchResult getMatchResult(CodePrefab code, int x, int y)
+    {
+        MatchResult result = new MatchResult();
+        result.matchedCodes = new List<CodePrefab>();
         List<CodePrefab> horizontalCode = new List<CodePrefab>();
         List<CodePrefab> verticalCode = new List<CodePrefab>();
         bool isH = false;
         bool isV = false;
 
-        if (code.getCodeType == CodeType.EMPTY) {
-            return codeMatch;
-        }
-
-        //右遍历
-        for (int i = x + 1; i < Grid_H; i++) {
-            if (code.getX == i && code.getY == y) {
-                break;
-            }
-            if (gridCodes[i, y].getCodeType != CodeType.EMPTY &&  gridCodes[i , y].getColorComponent.getColor == code.getColorComponent.getColor)
-            {
-                horizontalCode.Add(gridCodes[i, y]);
-            }
-            else {
-                break;
-            }
-        }
-
-        //左遍历
-        for (int i = x - 1; i >= 0; i--)
+        if (code.getCodeType == CodeType.EMPTY)
         {
-            if (code.getX == i && code.getY == y)
-            {
-                break;
-            }
-            if (gridCodes[i, y].getCodeType != CodeType.EMPTY &&  gridCodes[i, y].getColorComponent.getColor == code.getColorComponent.getColor)
+            return result;
+        }
+
+        for (int i = x + 1; i < Grid_H; i++)
+        {
+            if (gridCodes[i, y].getCodeType != CodeType.EMPTY && gridCodes[i, y].getColorComponent.getColor == code.getColorComponent.getColor)
             {
                 horizontalCode.Add(gridCodes[i, y]);
             }
@@ -248,14 +339,21 @@ public class Grid : MonoBehaviour {
             }
         }
 
-        //下遍历
-        for (int i = y + 1; i < Grid_V; i++)
+        for (int i = x - 1; i >= 0; i--)
         {
-            if (code.getX == x && code.getY == i)
+            if (gridCodes[i, y].getCodeType != CodeType.EMPTY && gridCodes[i, y].getColorComponent.getColor == code.getColorComponent.getColor)
+            {
+                horizontalCode.Add(gridCodes[i, y]);
+            }
+            else
             {
                 break;
             }
-            if (gridCodes[x , i].getCodeType != CodeType.EMPTY && gridCodes[x, i].getColorComponent.getColor == code.getColorComponent.getColor)
+        }
+
+        for (int i = y + 1; i < Grid_V; i++)
+        {
+            if (gridCodes[x, i].getCodeType != CodeType.EMPTY && gridCodes[x, i].getColorComponent.getColor == code.getColorComponent.getColor)
             {
                 verticalCode.Add(gridCodes[x, i]);
             }
@@ -264,16 +362,12 @@ public class Grid : MonoBehaviour {
                 break;
             }
         }
-        //上遍历
+
         for (int i = y - 1; i >= 0; i--)
         {
-            if (code.getX == x && code.getY == i)
-            {
-                break;
-            }
             if (gridCodes[x, i].getCodeType != CodeType.EMPTY && gridCodes[x, i].getColorComponent.getColor == code.getColorComponent.getColor)
             {
-                verticalCode.Add(gridCodes[x , i]);
+                verticalCode.Add(gridCodes[x, i]);
             }
             else
             {
@@ -281,28 +375,132 @@ public class Grid : MonoBehaviour {
             }
         }
 
-        if (horizontalCode.Count >= 2) {
+        int hCount = horizontalCode.Count;
+        int vCount = verticalCode.Count;
+
+        if (hCount >= 2)
+        {
             isH = true;
-            foreach (CodePrefab c in horizontalCode) {
-                //Debug.Log("横轴  颜色 : " + c.getColorComponent.getColor + "坐标: " + c.getX + "," + c.getY);
-                codeMatch.Add(c);
+            foreach (CodePrefab c in horizontalCode)
+            {
+                result.matchedCodes.Add(c);
             }
         }
 
-        if (verticalCode.Count >= 2) {
+        if (vCount >= 2)
+        {
             isV = true;
             foreach (CodePrefab c in verticalCode)
             {
-                //Debug.Log("纵轴   颜色 : " + c.getColorComponent.getColor + "坐标: " + c.getX + "," + c.getY);
+                result.matchedCodes.Add(c);
+            }
+        }
+
+        if (isH || isV)
+        {
+            result.matchedCodes.Add(code);
+            result.matchCount = result.matchedCodes.Count;
+            result.colorType = code.getColorComponent.getColor;
+            result.centerX = x;
+            result.centerY = y;
+            result.isRainbow = false;
+            result.isColumnClear = false;
+
+            if (result.matchCount >= 5)
+            {
+                result.isRainbow = true;
+            }
+            else if (result.matchCount == 4)
+            {
+                result.isColumnClear = true;
+            }
+        }
+
+        return result;
+    }
+
+    public List<CodePrefab> getMatch(CodePrefab code, int x, int y)
+    {
+        List<CodePrefab> codeMatch = new List<CodePrefab>();
+        List<CodePrefab> horizontalCode = new List<CodePrefab>();
+        List<CodePrefab> verticalCode = new List<CodePrefab>();
+        bool isH = false;
+        bool isV = false;
+
+        if (code.getCodeType == CodeType.EMPTY)
+        {
+            return codeMatch;
+        }
+
+        for (int i = x + 1; i < Grid_H; i++)
+        {
+            if (gridCodes[i, y].getCodeType != CodeType.EMPTY && gridCodes[i, y].getColorComponent.getColor == code.getColorComponent.getColor)
+            {
+                horizontalCode.Add(gridCodes[i, y]);
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        for (int i = x - 1; i >= 0; i--)
+        {
+            if (gridCodes[i, y].getCodeType != CodeType.EMPTY && gridCodes[i, y].getColorComponent.getColor == code.getColorComponent.getColor)
+            {
+                horizontalCode.Add(gridCodes[i, y]);
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        for (int i = y + 1; i < Grid_V; i++)
+        {
+            if (gridCodes[x, i].getCodeType != CodeType.EMPTY && gridCodes[x, i].getColorComponent.getColor == code.getColorComponent.getColor)
+            {
+                verticalCode.Add(gridCodes[x, i]);
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        for (int i = y - 1; i >= 0; i--)
+        {
+            if (gridCodes[x, i].getCodeType != CodeType.EMPTY && gridCodes[x, i].getColorComponent.getColor == code.getColorComponent.getColor)
+            {
+                verticalCode.Add(gridCodes[x, i]);
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        if (horizontalCode.Count >= 2)
+        {
+            isH = true;
+            foreach (CodePrefab c in horizontalCode)
+            {
                 codeMatch.Add(c);
             }
         }
 
-        if (isH || isV) {
-            //Debug.Log("颜色 : " + code.getColorComponent.getColor + "坐标: " + x + "," + y);
+        if (verticalCode.Count >= 2)
+        {
+            isV = true;
+            foreach (CodePrefab c in verticalCode)
+            {
+                codeMatch.Add(c);
+            }
+        }
 
+        if (isH || isV)
+        {
             codeMatch.Add(code);
-            
         }
 
         return codeMatch;

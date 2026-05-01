@@ -69,4 +69,24 @@ public class CodeColor : MonoBehaviour {
             spriteCompent.sprite = ColorDic[Spritecolor];
         }
     }
+
+    public void SetRainbowSprite(Sprite rainbowSprite)
+    {
+        if (rainbowSprite != null)
+        {
+            spriteCompent.sprite = rainbowSprite;
+        }
+    }
+
+    public void CycleColor()
+    {
+        int currentIndex = (int)Spritecolor;
+        currentIndex = (currentIndex + 1) % Sprites.Length;
+        Spritecolor = (ColorType)currentIndex;
+        
+        if (ColorDic.ContainsKey(Spritecolor))
+        {
+            spriteCompent.sprite = ColorDic[Spritecolor];
+        }
+    }
 }
