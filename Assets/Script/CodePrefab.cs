@@ -57,6 +57,14 @@ public class CodePrefab : MonoBehaviour {
 
     //清除该方块
     public void ClearCode() {
+        if (type == Grid.CodeType.COLUMN_CLEAR)
+        {
+            grid.ClearColumn(X);
+        }
+        else if (type == Grid.CodeType.RAINBOW)
+        {
+            grid.Clear6x6Area(X, Y);
+        }
         StartCoroutine(clear());
     }
 
