@@ -250,7 +250,38 @@ public class Grid : MonoBehaviour {
 
         if (specialType == CodeType.RAINBOW)
         {
-            codePrefab.getColorComponent.SetRainbowSprite(rainbowSprite);
+            RainbowEffect rainbowEffect = code.GetComponent<RainbowEffect>();
+            if (rainbowEffect == null)
+            {
+                rainbowEffect = code.AddComponent<RainbowEffect>();
+            }
+            rainbowEffect.cycleSpeed = 1.5f;
+            rainbowEffect.saturation = 1f;
+            rainbowEffect.value = 1f;
+            rainbowEffect.StartRainbow();
+
+            ColorHighlight highlight = code.GetComponent<ColorHighlight>();
+            if (highlight == null)
+            {
+                highlight = code.AddComponent<ColorHighlight>();
+            }
+            highlight.enablePulse = true;
+            highlight.pulseSpeed = 1f;
+            highlight.SetHighlight(true);
+        }
+        else if (specialType == CodeType.COLUMN_CLEAR)
+        {
+            codePrefab.getColorComponent.setSprite(colorType);
+            
+            ColorHighlight highlight = code.GetComponent<ColorHighlight>();
+            if (highlight == null)
+            {
+                highlight = code.AddComponent<ColorHighlight>();
+            }
+            highlight.highlightIntensity = 0.4f;
+            highlight.enablePulse = true;
+            highlight.pulseSpeed = 0.8f;
+            highlight.SetHighlight(true);
         }
         else
         {

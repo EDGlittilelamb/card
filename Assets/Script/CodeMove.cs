@@ -90,6 +90,14 @@ public class CodeMove : MonoBehaviour {
                 if (CodePrefabCompent.getCodeType != Grid.CodeType.EMPTY)
                 {
                     CodePrefabCompent.getColorComponent.CycleColor();
+                    
+                    ColorHighlight highlight = GetComponent<ColorHighlight>();
+                    if (highlight != null)
+                    {
+                        highlight.UpdateOriginalColor();
+                    }
+                    
+                    StartCoroutine(DelayedCheckAndFill());
                 }
             }
             else
@@ -113,5 +121,11 @@ public class CodeMove : MonoBehaviour {
         {
             CodePrefabCompent.getGrid.UpCode();
         }
+    }
+
+    private IEnumerator DelayedCheckAndFill()
+    {
+        yield return new WaitForSeconds(0.2f);
+        CodePrefabCompent.getGrid.StartCoroutine(CodePrefabCompent.getGrid.fillAll());
     }
 }
