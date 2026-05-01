@@ -20,13 +20,29 @@ public class Grid : MonoBehaviour {
         public GameObject codePrefab;
     }
 
+    public enum HandType
+    {
+        HIGH_CARD,
+        ONE_PAIR,
+        TWO_PAIR,
+        THREE_OF_A_KIND,
+        STRAIGHT,
+        FLUSH,
+        FULL_HOUSE,
+        FOUR_OF_A_KIND,
+        STRAIGHT_FLUSH,
+        ROYAL_FLUSH,
+    }
+
     public struct MatchResult
     {
         public List<CodePrefab> matchedCodes;
         public int matchCount;
-        public CodeColor.ColorType colorType;
+        public CodeColor.Rank rank;
+        public CodeColor.Suit suit;
         public int centerX;
         public int centerY;
+        public HandType handType;
         public bool isRainbow;
         public bool isColumnClear;
     }
@@ -178,7 +194,7 @@ public class Grid : MonoBehaviour {
 
                     codePrefab.initPos(i, -1, this, CodeType.NORMAL);
 
-                    codePrefab.getColorComponent.setRangeSprite();
+                    codePrefab.getColorComponent.SetRandomCard();
 
                     for (int c = y-1; c >= 0; c--)
                     {
@@ -235,7 +251,7 @@ public class Grid : MonoBehaviour {
         }
     }
 
-    public void SpawnSpecialCode(int x, int y, CodeType specialType, CodeColor.ColorType colorType)
+    public void SpawnSpecialCode(int x, int y, CodeType specialType, CodeColor.Rank rank, CodeColor.Suit suit)
     {
         if (gridCodes[x, y].getCodeType != CodeType.EMPTY)
         {
@@ -263,7 +279,7 @@ public class Grid : MonoBehaviour {
         }
         else if (specialType == CodeType.COLUMN_CLEAR)
         {
-            codePrefab.getColorComponent.setSprite(colorType);
+            codePrefab.getColorComponent.SetCard(suit, rank);
             
             ColorHighlight highlight = code.GetComponent<ColorHighlight>();
             if (highlight == null)
@@ -278,7 +294,7 @@ public class Grid : MonoBehaviour {
         }
         else
         {
-            codePrefab.getColorComponent.setSprite(colorType);
+            codePrefab.getColorComponent.SetCard(suit, rank);
         }
 
         gridCodes[x, y] = codePrefab;
@@ -327,7 +343,7 @@ public class Grid : MonoBehaviour {
 
                         if (spawnSpecial)
                         {
-                            SpawnSpecialCode(spawnX, spawnY, specialType, result.colorType);
+                            SpawnSpecialCode(spawnX, spawnY, specialType, result.rank, result.suit);
                         }
                     }
                 }
@@ -341,21 +357,35 @@ public class Grid : MonoBehaviour {
     {
         MatchResult result = new MatchResult();
         result.matchedCodes = new List<CodePrefab>();
-        List<CodePrefab> horizontalCode = new List<CodePrefab>();
-        List<CodePrefab> verticalCode = new List<CodePrefab>();
-        bool isH = false;
-        bool isV = false;
+        result.handType = HandType.HIGH_CARD;
+        result.isRainbow = false;
+        result.isColumnClear = false;
 
         if (code.getCodeType == CodeType.EMPTY)
         {
             return result;
         }
 
+        CodeColor.Rank currentRank = code.getColorComponent.getRank;
+        CodeColor.Suit currentSuit = code.getColorComponent.getSuit;
+
+        List<CodePrefab> horizontalRankMatch = new List<CodePrefab>();
+        List<CodePrefab> verticalRankMatch = new List<CodePrefab>();
+        List<CodePrefab> horizontalSuitMatch = new List<CodePrefab>();
+        List<CodePrefab> verticalSuitMatch = new List<CodePrefab>();
+
         for (int i = x + 1; i < Grid_H; i++)
         {
-            if (gridCodes[i, y].getCodeType != CodeType.EMPTY && gridCodes[i, y].getColorComponent.getColor == code.getColorComponent.getColor)
+            if (gridCodes[i, y].getCodeType != CodeType.EMPTY)
             {
-                horizontalCode.Add(gridCodes[i, y]);
+                if (gridCodes[i, y].getColorComponent.getRank == currentRank)
+                {
+                    horizontalRankMatch.Add(gridCodes[i, y]);
+                }
+                else
+                {
+                    break;
+                }
             }
             else
             {
@@ -365,9 +395,16 @@ public class Grid : MonoBehaviour {
 
         for (int i = x - 1; i >= 0; i--)
         {
-            if (gridCodes[i, y].getCodeType != CodeType.EMPTY && gridCodes[i, y].getColorComponent.getColor == code.getColorComponent.getColor)
+            if (gridCodes[i, y].getCodeType != CodeType.EMPTY)
             {
-                horizontalCode.Add(gridCodes[i, y]);
+                if (gridCodes[i, y].getColorComponent.getRank == currentRank)
+                {
+                    horizontalRankMatch.Add(gridCodes[i, y]);
+                }
+                else
+                {
+                    break;
+                }
             }
             else
             {
@@ -377,9 +414,16 @@ public class Grid : MonoBehaviour {
 
         for (int i = y + 1; i < Grid_V; i++)
         {
-            if (gridCodes[x, i].getCodeType != CodeType.EMPTY && gridCodes[x, i].getColorComponent.getColor == code.getColorComponent.getColor)
+            if (gridCodes[x, i].getCodeType != CodeType.EMPTY)
             {
-                verticalCode.Add(gridCodes[x, i]);
+                if (gridCodes[x, i].getColorComponent.getRank == currentRank)
+                {
+                    verticalRankMatch.Add(gridCodes[x, i]);
+                }
+                else
+                {
+                    break;
+                }
             }
             else
             {
@@ -389,9 +433,16 @@ public class Grid : MonoBehaviour {
 
         for (int i = y - 1; i >= 0; i--)
         {
-            if (gridCodes[x, i].getCodeType != CodeType.EMPTY && gridCodes[x, i].getColorComponent.getColor == code.getColorComponent.getColor)
+            if (gridCodes[x, i].getCodeType != CodeType.EMPTY)
             {
-                verticalCode.Add(gridCodes[x, i]);
+                if (gridCodes[x, i].getColorComponent.getRank == currentRank)
+                {
+                    verticalRankMatch.Add(gridCodes[x, i]);
+                }
+                else
+                {
+                    break;
+                }
             }
             else
             {
@@ -399,44 +450,64 @@ public class Grid : MonoBehaviour {
             }
         }
 
-        int hCount = horizontalCode.Count;
-        int vCount = verticalCode.Count;
+        int hRankCount = horizontalRankMatch.Count;
+        int vRankCount = verticalRankMatch.Count;
+        int totalRankCount = 1 + hRankCount + vRankCount;
 
-        if (hCount >= 2)
+        bool hasRankMatch = false;
+        if (hRankCount >= 2 || vRankCount >= 2)
         {
-            isH = true;
-            foreach (CodePrefab c in horizontalCode)
+            hasRankMatch = true;
+            
+            if (hRankCount >= 2)
             {
-                result.matchedCodes.Add(c);
+                foreach (CodePrefab c in horizontalRankMatch)
+                {
+                    if (!result.matchedCodes.Contains(c))
+                    {
+                        result.matchedCodes.Add(c);
+                    }
+                }
+            }
+            
+            if (vRankCount >= 2)
+            {
+                foreach (CodePrefab c in verticalRankMatch)
+                {
+                    if (!result.matchedCodes.Contains(c))
+                    {
+                        result.matchedCodes.Add(c);
+                    }
+                }
+            }
+            
+            if (!result.matchedCodes.Contains(code))
+            {
+                result.matchedCodes.Add(code);
             }
         }
 
-        if (vCount >= 2)
+        if (hasRankMatch)
         {
-            isV = true;
-            foreach (CodePrefab c in verticalCode)
-            {
-                result.matchedCodes.Add(c);
-            }
-        }
-
-        if (isH || isV)
-        {
-            result.matchedCodes.Add(code);
             result.matchCount = result.matchedCodes.Count;
-            result.colorType = code.getColorComponent.getColor;
+            result.rank = currentRank;
+            result.suit = currentSuit;
             result.centerX = x;
             result.centerY = y;
-            result.isRainbow = false;
-            result.isColumnClear = false;
 
             if (result.matchCount >= 5)
             {
+                result.handType = HandType.FOUR_OF_A_KIND;
                 result.isRainbow = true;
             }
             else if (result.matchCount == 4)
             {
+                result.handType = HandType.THREE_OF_A_KIND;
                 result.isColumnClear = true;
+            }
+            else if (result.matchCount == 3)
+            {
+                result.handType = HandType.THREE_OF_A_KIND;
             }
         }
 
@@ -446,19 +517,21 @@ public class Grid : MonoBehaviour {
     public List<CodePrefab> getMatch(CodePrefab code, int x, int y)
     {
         List<CodePrefab> codeMatch = new List<CodePrefab>();
-        List<CodePrefab> horizontalCode = new List<CodePrefab>();
-        List<CodePrefab> verticalCode = new List<CodePrefab>();
-        bool isH = false;
-        bool isV = false;
 
         if (code.getCodeType == CodeType.EMPTY)
         {
             return codeMatch;
         }
 
+        CodeColor.Rank currentRank = code.getColorComponent.getRank;
+        List<CodePrefab> horizontalCode = new List<CodePrefab>();
+        List<CodePrefab> verticalCode = new List<CodePrefab>();
+        bool isH = false;
+        bool isV = false;
+
         for (int i = x + 1; i < Grid_H; i++)
         {
-            if (gridCodes[i, y].getCodeType != CodeType.EMPTY && gridCodes[i, y].getColorComponent.getColor == code.getColorComponent.getColor)
+            if (gridCodes[i, y].getCodeType != CodeType.EMPTY && gridCodes[i, y].getColorComponent.getRank == currentRank)
             {
                 horizontalCode.Add(gridCodes[i, y]);
             }
@@ -470,7 +543,7 @@ public class Grid : MonoBehaviour {
 
         for (int i = x - 1; i >= 0; i--)
         {
-            if (gridCodes[i, y].getCodeType != CodeType.EMPTY && gridCodes[i, y].getColorComponent.getColor == code.getColorComponent.getColor)
+            if (gridCodes[i, y].getCodeType != CodeType.EMPTY && gridCodes[i, y].getColorComponent.getRank == currentRank)
             {
                 horizontalCode.Add(gridCodes[i, y]);
             }
@@ -482,7 +555,7 @@ public class Grid : MonoBehaviour {
 
         for (int i = y + 1; i < Grid_V; i++)
         {
-            if (gridCodes[x, i].getCodeType != CodeType.EMPTY && gridCodes[x, i].getColorComponent.getColor == code.getColorComponent.getColor)
+            if (gridCodes[x, i].getCodeType != CodeType.EMPTY && gridCodes[x, i].getColorComponent.getRank == currentRank)
             {
                 verticalCode.Add(gridCodes[x, i]);
             }
@@ -494,7 +567,7 @@ public class Grid : MonoBehaviour {
 
         for (int i = y - 1; i >= 0; i--)
         {
-            if (gridCodes[x, i].getCodeType != CodeType.EMPTY && gridCodes[x, i].getColorComponent.getColor == code.getColorComponent.getColor)
+            if (gridCodes[x, i].getCodeType != CodeType.EMPTY && gridCodes[x, i].getColorComponent.getRank == currentRank)
             {
                 verticalCode.Add(gridCodes[x, i]);
             }
@@ -509,7 +582,10 @@ public class Grid : MonoBehaviour {
             isH = true;
             foreach (CodePrefab c in horizontalCode)
             {
-                codeMatch.Add(c);
+                if (!codeMatch.Contains(c))
+                {
+                    codeMatch.Add(c);
+                }
             }
         }
 
@@ -518,13 +594,19 @@ public class Grid : MonoBehaviour {
             isV = true;
             foreach (CodePrefab c in verticalCode)
             {
-                codeMatch.Add(c);
+                if (!codeMatch.Contains(c))
+                {
+                    codeMatch.Add(c);
+                }
             }
         }
 
         if (isH || isV)
         {
-            codeMatch.Add(code);
+            if (!codeMatch.Contains(code))
+            {
+                codeMatch.Add(code);
+            }
         }
 
         return codeMatch;

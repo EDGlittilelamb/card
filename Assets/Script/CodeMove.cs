@@ -94,13 +94,7 @@ public class CodeMove : MonoBehaviour {
             {
                 if (codePrefab.getCodeType != Grid.CodeType.EMPTY)
                 {
-                    codePrefab.getColorComponent.CycleColor();
-                    
-                    ColorHighlight highlight = GetComponent<ColorHighlight>();
-                    if (highlight != null)
-                    {
-                        highlight.UpdateOriginalColor();
-                    }
+                    codePrefab.getColorComponent.CycleCard();
                     
                     StartCoroutine(DelayedCheckAndFill());
                 }
