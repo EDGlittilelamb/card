@@ -133,4 +133,7 @@ public class ColorHighlight : MonoBehaviour
         if (spriteRenderer != null)
         {
             originalColor = spriteRenderer.color;
-            highlightedColor = GetHighlightedColor(original
+            highlightedColor = GetHighlightedColor(originalColor, highlightIntensity);
+        }
+    }
+}

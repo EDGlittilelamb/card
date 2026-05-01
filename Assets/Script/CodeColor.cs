@@ -1,35 +1,62 @@
-﻿using System.Collections;
+﻿﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 public class CodeColor : MonoBehaviour {
 
-    public enum ColorType {
-        YELLOW,
-        GREEN,
-        VIOLET,
-        PINK,
-        BLUE,
-        RED,
+    public enum Suit
+    {
+        CLOVER,
+        DIAMOND,
+        HEART,
+        SPADE,
+    }
+
+    public enum Rank
+    {
+        R_2 = 2,
+        R_3 = 3,
+        R_4 = 4,
+        R_5 = 5,
+        R_6 = 6,
+        R_7 = 7,
+        R_8 = 8,
+        R_9 = 9,
+        R_10 = 10,
+        R_J = 11,
+        R_Q = 12,
+        R_K = 13,
+        R_A = 14,
     }
 
     [System.Serializable]
-    public struct ColorSprite {
-        public ColorType colorType;
-        public Sprite colorsprite;
+    public struct CardSprite
+    {
+        public Suit suit;
+        public Rank rank;
+        public Sprite sprite;
     }
     
-    public ColorSprite[] Sprites;
+    public CardSprite[] cardSprites;
 
-    //颜色字典
-    public Dictionary<ColorType, Sprite> ColorDic;
+    public Dictionary<string, Sprite> cardSpriteDict;
 
-    //当前颜色状态
-    public ColorType Spritecolor;
+    private Suit currentSuit;
+    private Rank currentRank;
 
-    public ColorType getColor {
-        get { return Spritecolor; }
-        set { Spritecolor = value; }
+    public Suit getSuit
+    {
+        get { return currentSuit; }
+    }
+
+    public Rank getRank
+    {
+        get { return currentRank; }
+    }
+
+    public int getRankValue
+    {
+        get { return (int)currentRank; }
     }
 
     private SpriteRenderer spriteCompent;
@@ -38,36 +65,121 @@ public class CodeColor : MonoBehaviour {
     {
         spriteCompent = transform.Find("code").GetComponent<SpriteRenderer>();
 
-        ColorDic = new Dictionary<ColorType, Sprite>();
+        cardSpriteDict = new Dictionary<string, Sprite>();
 
-        for (int i = 0; i < Sprites.Length; i++) {
-            if (!ColorDic.ContainsKey(Sprites[i].colorType)) {
-                ColorDic.Add(Sprites[i].colorType, Sprites[i].colorsprite);
+        for (int i = 0; i < cardSprites.Length; i++)
+        {
+            string key = GetCardKey(cardSprites[i].suit, cardSprites[i].rank);
+            if (!cardSpriteDict.ContainsKey(key))
+            {
+                cardSpriteDict.Add(key, cardSprites[i].sprite);
             }
         }
-
-
     }
 
-    //指定颜色
-    public void setSprite(ColorType colorType_) {
-
-        Spritecolor = colorType_;
-
-        if (ColorDic.ContainsKey(colorType_)) {
-            spriteCompent.sprite = ColorDic[colorType_];
-        }
+    private string GetCardKey(Suit suit, Rank rank)
+    {
+        return suit.ToString() + "_" + rank.ToString();
     }
 
-    //随机指定颜色
-    public void setRangeSprite() {
-        int ran = Random.Range(0 , Sprites.Length);
-        Spritecolor = (ColorType)ran;
-
-        if (ColorDic.ContainsKey(Spritecolor))
+    private string GetSuitName(Suit suit)
+    {
+        switch (suit)
         {
-            spriteCompent.sprite = ColorDic[Spritecolor];
+            case Suit.CLOVER:
+                return "Clover";
+            case Suit.DIAMOND:
+                return "Diamond";
+            case Suit.HEART:
+                return "Heart";
+            case Suit.SPADE:
+                return "Spade";
+            default:
+                return "Clover";
         }
+    }
+
+    private string GetRankName(Rank rank)
+    {
+        switch (rank)
+        {
+            case Rank.R_2:
+                return "2";
+            case Rank.R_3:
+                return "3";
+            case Rank.R_4:
+                return "4";
+            case Rank.R_5:
+                return "5";
+            case Rank.R_6:
+                return "6";
+            case Rank.R_7:
+                return "7";
+            case Rank.R_8:
+                return "8";
+            case Rank.R_9:
+                return "9";
+            case Rank.R_10:
+                return "10";
+            case Rank.R_J:
+                return "J";
+            case Rank.R_Q:
+                return "Q";
+            case Rank.R_K:
+                return "K";
+            case Rank.R_A:
+                return "A";
+            default:
+                return "2";
+        }
+    }
+
+    public void SetCard(Suit suit, Rank rank)
+    {
+        currentSuit = suit;
+        currentRank = rank;
+
+        string key = GetCardKey(suit, rank);
+        if (cardSpriteDict.ContainsKey(key))
+        {
+            spriteCompent.sprite = cardSpriteDict[key];
+        }
+        else
+        {
+            string suitName = GetSuitName(suit);
+            string rankName = GetRankName(rank);
+            Debug.LogWarning("Card sprite not found: " + suitName + "-" + rankName);
+        }
+    }
+
+    public void SetRandomCard()
+    {
+        Suit[] suits = (Suit[])System.Enum.GetValues(typeof(Suit));
+        Rank[] ranks = (Rank[])System.Enum.GetValues(typeof(Rank));
+        
+        int suitIndex = Random.Range(0, suits.Length);
+        int rankIndex = Random.Range(0, ranks.Length);
+        
+        SetCard(suits[suitIndex], ranks[rankIndex]);
+    }
+
+    public void CycleCard()
+    {
+        Rank[] ranks = (Rank[])System.Enum.GetValues(typeof(Rank));
+        int currentRankIndex = System.Array.IndexOf(ranks, currentRank);
+        
+        currentRankIndex = (currentRankIndex + 1) % ranks.Length;
+        
+        if (currentRankIndex == 0)
+        {
+            Suit[] suits = (Suit[])System.Enum.GetValues(typeof(Suit));
+            int currentSuitIndex = System.Array.IndexOf(suits, currentSuit);
+            currentSuitIndex = (currentSuitIndex + 1) % suits.Length;
+            currentSuit = suits[currentSuitIndex];
+        }
+        
+        currentRank = ranks[currentRankIndex];
+        SetCard(currentSuit, currentRank);
     }
 
     public void SetRainbowSprite(Sprite rainbowSprite)
@@ -75,18 +187,6 @@ public class CodeColor : MonoBehaviour {
         if (rainbowSprite != null)
         {
             spriteCompent.sprite = rainbowSprite;
-        }
-    }
-
-    public void CycleColor()
-    {
-        int currentIndex = (int)Spritecolor;
-        currentIndex = (currentIndex + 1) % Sprites.Length;
-        Spritecolor = (ColorType)currentIndex;
-        
-        if (ColorDic.ContainsKey(Spritecolor))
-        {
-            spriteCompent.sprite = ColorDic[Spritecolor];
         }
     }
 }
