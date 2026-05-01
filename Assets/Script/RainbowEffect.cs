@@ -7,6 +7,7 @@ public class RainbowEffect : MonoBehaviour
     private SpriteRenderer spriteRenderer;
     private bool isRunning = false;
     private Coroutine rainbowCoroutine;
+    private bool isInitialized = false;
 
     public float cycleSpeed = 1f;
     public float saturation = 1f;
@@ -15,25 +16,46 @@ public class RainbowEffect : MonoBehaviour
 
     private void Awake()
     {
-        spriteRenderer = GetComponent<SpriteRenderer>();
+        Initialize();
+    }
+
+    private void Initialize()
+    {
+        if (isInitialized) return;
+
+        Transform codeTransform = transform.Find("code");
+        if (codeTransform != null)
+        {
+            spriteRenderer = codeTransform.GetComponent<SpriteRenderer>();
+        }
+
         if (spriteRenderer == null)
         {
-            Transform codeTransform = transform.Find("code");
-            if (codeTransform != null)
-            {
-                spriteRenderer = codeTransform.GetComponent<SpriteRenderer>();
-            }
+            spriteRenderer = GetComponent<SpriteRenderer>();
         }
+
+        isInitialized = true;
+    }
+
+    public void ManualInitialize()
+    {
+        Initialize();
     }
 
     private void Start()
     {
-        StartRainbow();
+        if (spriteRenderer != null)
+        {
+            StartRainbow();
+        }
     }
 
     private void OnEnable()
     {
-        StartRainbow();
+        if (spriteRenderer != null && isRunning == false)
+        {
+            StartRainbow();
+        }
     }
 
     private void OnDisable()
@@ -43,6 +65,7 @@ public class RainbowEffect : MonoBehaviour
 
     public void StartRainbow()
     {
+        Initialize();
         if (spriteRenderer == null) return;
         
         isRunning = true;
@@ -67,7 +90,7 @@ public class RainbowEffect : MonoBehaviour
     {
         float currentHue = startHue;
         
-        while (isRunning)
+        while (isRunning && spriteRenderer != null)
         {
             currentHue += Time.deltaTime * cycleSpeed;
             currentHue = currentHue % 1f;
@@ -81,6 +104,7 @@ public class RainbowEffect : MonoBehaviour
 
     public void SetColorInstant(float hue)
     {
+        Initialize();
         if (spriteRenderer == null) return;
         Color rainbowColor = Color.HSVToRGB(hue, saturation, value);
         spriteRenderer.color = rainbowColor;
@@ -88,6 +112,7 @@ public class RainbowEffect : MonoBehaviour
 
     public void FlashRainbow(float duration = 1f)
     {
+        Initialize();
         if (spriteRenderer == null) return;
         StartCoroutine(FlashRainbowCoroutine(duration));
     }
@@ -97,7 +122,7 @@ public class RainbowEffect : MonoBehaviour
         float elapsed = 0f;
         Color originalColor = spriteRenderer.color;
         
-        while (elapsed < duration)
+        while (elapsed < duration && spriteRenderer != null)
         {
             elapsed += Time.deltaTime;
             float t = elapsed / duration;
@@ -106,6 +131,9 @@ public class RainbowEffect : MonoBehaviour
             yield return null;
         }
         
-        spriteRenderer.color = originalColor;
+        if (spriteRenderer != null)
+        {
+            spriteRenderer.color = originalColor;
+        }
     }
 }

@@ -9,6 +9,7 @@ public class ColorHighlight : MonoBehaviour
     private Color highlightedColor;
     private bool isHighlighted = false;
     private Coroutine highlightCoroutine;
+    private bool isInitialized = false;
 
     public float highlightIntensity = 0.3f;
     public float pulseSpeed = 2f;
@@ -16,21 +17,36 @@ public class ColorHighlight : MonoBehaviour
 
     private void Awake()
     {
-        spriteRenderer = GetComponent<SpriteRenderer>();
+        Initialize();
+    }
+
+    private void Initialize()
+    {
+        if (isInitialized) return;
+
+        Transform codeTransform = transform.Find("code");
+        if (codeTransform != null)
+        {
+            spriteRenderer = codeTransform.GetComponent<SpriteRenderer>();
+        }
+
         if (spriteRenderer == null)
         {
-            Transform codeTransform = transform.Find("code");
-            if (codeTransform != null)
-            {
-                spriteRenderer = codeTransform.GetComponent<SpriteRenderer>();
-            }
+            spriteRenderer = GetComponent<SpriteRenderer>();
         }
-        
+
         if (spriteRenderer != null)
         {
             originalColor = spriteRenderer.color;
             highlightedColor = GetHighlightedColor(originalColor, highlightIntensity);
         }
+
+        isInitialized = true;
+    }
+
+    public void ManualInitialize()
+    {
+        Initialize();
     }
 
     private Color GetHighlightedColor(Color baseColor, float intensity)
@@ -44,6 +60,7 @@ public class ColorHighlight : MonoBehaviour
 
     public void SetHighlight(bool highlight)
     {
+        Initialize();
         if (spriteRenderer == null) return;
 
         isHighlighted = highlight;
@@ -74,7 +91,7 @@ public class ColorHighlight : MonoBehaviour
     private IEnumerator PulseHighlight()
     {
         float time = 0f;
-        while (isHighlighted)
+        while (isHighlighted && spriteRenderer != null)
         {
             time += Time.deltaTime * pulseSpeed;
             float pulse = (Mathf.Sin(time) + 1f) / 2f;
@@ -85,6 +102,7 @@ public class ColorHighlight : MonoBehaviour
 
     public void FlashHighlight(float duration = 0.5f)
     {
+        Initialize();
         if (spriteRenderer == null) return;
         StartCoroutine(FlashCoroutine(duration));
     }
@@ -94,7 +112,7 @@ public class ColorHighlight : MonoBehaviour
         Color tempColor = spriteRenderer.color;
         float elapsed = 0f;
         
-        while (elapsed < duration)
+        while (elapsed < duration && spriteRenderer != null)
         {
             elapsed += Time.deltaTime;
             float t = elapsed / duration;
@@ -103,15 +121,16 @@ public class ColorHighlight : MonoBehaviour
             yield return null;
         }
         
-        spriteRenderer.color = tempColor;
+        if (spriteRenderer != null)
+        {
+            spriteRenderer.color = tempColor;
+        }
     }
 
     public void UpdateOriginalColor()
     {
+        Initialize();
         if (spriteRenderer != null)
         {
             originalColor = spriteRenderer.color;
-            highlightedColor = GetHighlightedColor(originalColor, highlightIntensity);
-        }
-    }
-}
+            highlightedColor = GetHighlightedColor(original
