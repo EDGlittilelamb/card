@@ -80,16 +80,21 @@ public class CodeMove : MonoBehaviour {
         isMoveing = false;
     }
 
+    private bool IsValid()
+    {
+        return codePrefab != null && codePrefab.getGrid != null;
+    }
+
     //鼠标按下时
     private void OnMouseDown()
     {
-        if (!isMoveing)
+        if (!isMoveing && IsValid())
         {
-            if (CodePrefabCompent.getGrid.isTestMode)
+            if (codePrefab.getGrid.isTestMode)
             {
-                if (CodePrefabCompent.getCodeType != Grid.CodeType.EMPTY)
+                if (codePrefab.getCodeType != Grid.CodeType.EMPTY)
                 {
-                    CodePrefabCompent.getColorComponent.CycleColor();
+                    codePrefab.getColorComponent.CycleColor();
                     
                     ColorHighlight highlight = GetComponent<ColorHighlight>();
                     if (highlight != null)
@@ -102,30 +107,33 @@ public class CodeMove : MonoBehaviour {
             }
             else
             {
-                CodePrefabCompent.getGrid.DownCode(CodePrefabCompent);
+                codePrefab.getGrid.DownCode(codePrefab);
             }
         }
     }
     //鼠标指向时
     private void OnMouseEnter()
     {
-        if (!isMoveing && !CodePrefabCompent.getGrid.isTestMode) {
-            CodePrefabCompent.getGrid.EnterCode(CodePrefabCompent);
+        if (!isMoveing && IsValid() && !codePrefab.getGrid.isTestMode) {
+            codePrefab.getGrid.EnterCode(codePrefab);
         }
     }
 
     //鼠标抬起时
     private void OnMouseUp()
     {
-        if (!CodePrefabCompent.getGrid.isTestMode)
+        if (IsValid() && !codePrefab.getGrid.isTestMode)
         {
-            CodePrefabCompent.getGrid.UpCode();
+            codePrefab.getGrid.UpCode();
         }
     }
 
     private IEnumerator DelayedCheckAndFill()
     {
         yield return new WaitForSeconds(0.2f);
-        CodePrefabCompent.getGrid.StartCoroutine(CodePrefabCompent.getGrid.fillAll());
+        if (IsValid())
+        {
+            codePrefab.getGrid.StartCoroutine(codePrefab.getGrid.fillAll());
+        }
     }
 }
