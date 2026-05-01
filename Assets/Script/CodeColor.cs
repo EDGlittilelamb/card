@@ -1,4 +1,4 @@
-﻿﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -60,10 +60,22 @@ public class CodeColor : MonoBehaviour {
     }
 
     private SpriteRenderer spriteCompent;
+    private Transform codeTransform;
+
+    public float spriteScale = 1.0f;
 
     private void Awake()
     {
-        spriteCompent = transform.Find("code").GetComponent<SpriteRenderer>();
+        codeTransform = transform.Find("code");
+        if (codeTransform != null)
+        {
+            spriteCompent = codeTransform.GetComponent<SpriteRenderer>();
+        }
+
+        if (spriteCompent == null)
+        {
+            spriteCompent = GetComponent<SpriteRenderer>();
+        }
 
         cardSpriteDict = new Dictionary<string, Sprite>();
 
@@ -73,6 +85,31 @@ public class CodeColor : MonoBehaviour {
             if (!cardSpriteDict.ContainsKey(key))
             {
                 cardSpriteDict.Add(key, cardSprites[i].sprite);
+            }
+        }
+    }
+
+    private void Start()
+    {
+        AdjustSpriteSize();
+    }
+
+    public void AdjustSpriteSize()
+    {
+        if (spriteCompent != null && codeTransform != null)
+        {
+            if (spriteCompent.sprite != null)
+            {
+                float targetSize = 1.0f;
+                float spriteWidth = spriteCompent.sprite.bounds.size.x;
+                float spriteHeight = spriteCompent.sprite.bounds.size.y;
+                
+                float scaleX = targetSize / spriteWidth;
+                float scaleY = targetSize / spriteHeight;
+                
+                float scale = Mathf.Max(scaleX, scaleY) * spriteScale;
+                
+                codeTransform.localScale = new Vector3(scale, scale, 1f);
             }
         }
     }
@@ -143,6 +180,7 @@ public class CodeColor : MonoBehaviour {
         if (cardSpriteDict.ContainsKey(key))
         {
             spriteCompent.sprite = cardSpriteDict[key];
+            AdjustSpriteSize();
         }
         else
         {
@@ -184,9 +222,10 @@ public class CodeColor : MonoBehaviour {
 
     public void SetRainbowSprite(Sprite rainbowSprite)
     {
-        if (rainbowSprite != null)
+        if (rainbowSprite != null && spriteCompent != null)
         {
             spriteCompent.sprite = rainbowSprite;
+            AdjustSpriteSize();
         }
     }
 }

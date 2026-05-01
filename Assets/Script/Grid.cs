@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -309,7 +309,7 @@ public class Grid : MonoBehaviour {
             {
                 if (gridCodes[x, y].getCodeType != CodeType.EMPTY && !processedCodes.Contains(gridCodes[x, y])) {
                     MatchResult result = getMatchResult(gridCodes[x , y] , x , y);
-                    if (result.matchedCodes.Count > 0) {
+                    if (IsValidHandToClear(result.handType)) {
                         isClear = true;
                         scoreManager(result.matchCount);
                         
@@ -353,6 +353,375 @@ public class Grid : MonoBehaviour {
         return isClear;
     }
 
+    private bool IsStraight(List<CodeColor.Rank> ranks)
+    {
+        if (ranks.Count < 5) return false;
+
+        List<int> values = new List<int>();
+        foreach (CodeColor.Rank rank in ranks)
+        {
+            values.Add((int)rank);
+        }
+        values.Sort();
+
+        for (int i = 1; i < values.Count; i++)
+        {
+            if (values[i] - values[i - 1] != 1)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool IsRoyalFlush(List<CodeColor.Rank> ranks, List<CodeColor.Suit> suits)
+    {
+        if (ranks.Count < 5) return false;
+
+        CodeColor.Suit firstSuit = suits[0];
+        foreach (CodeColor.Suit suit in suits)
+        {
+            if (suit != firstSuit) return false;
+        }
+
+        HashSet<CodeColor.Rank> requiredRanks = new HashSet<CodeColor.Rank>
+        {
+            CodeColor.Rank.R_10,
+            CodeColor.Rank.R_J,
+            CodeColor.Rank.R_Q,
+            CodeColor.Rank.R_K,
+            CodeColor.Rank.R_A
+        };
+
+        foreach (CodeColor.Rank rank in ranks)
+        {
+            if (!requiredRanks.Contains(rank)) return false;
+        }
+
+        return ranks.Count >= 5;
+    }
+
+    private MatchResult CheckHorizontalMatch(int x, int y)
+    {
+        MatchResult result = new MatchResult();
+        result.matchedCodes = new List<CodePrefab>();
+        result.handType = HandType.HIGH_CARD;
+        result.isRainbow = false;
+        result.isColumnClear = false;
+
+        if (gridCodes[x, y].getCodeType == CodeType.EMPTY)
+        {
+            return result;
+        }
+
+        CodeColor.Rank currentRank = gridCodes[x, y].getColorComponent.getRank;
+        CodeColor.Suit currentSuit = gridCodes[x, y].getColorComponent.getSuit;
+
+        List<CodePrefab> horizontalRankMatch = new List<CodePrefab>();
+        List<CodePrefab> horizontalSuitMatch = new List<CodePrefab>();
+        List<CodePrefab> horizontalStraightMatch = new List<CodePrefab>();
+
+        horizontalRankMatch.Add(gridCodes[x, y]);
+        horizontalSuitMatch.Add(gridCodes[x, y]);
+        horizontalStraightMatch.Add(gridCodes[x, y]);
+
+        for (int i = x + 1; i < Grid_H; i++)
+        {
+            if (gridCodes[i, y].getCodeType == CodeType.EMPTY) break;
+
+            CodeColor.Rank rank = gridCodes[i, y].getColorComponent.getRank;
+            CodeColor.Suit suit = gridCodes[i, y].getColorComponent.getSuit;
+
+            if (rank == currentRank)
+            {
+                horizontalRankMatch.Add(gridCodes[i, y]);
+            }
+
+            if (suit == currentSuit)
+            {
+                horizontalSuitMatch.Add(gridCodes[i, y]);
+            }
+
+            int lastRankValue = (int)horizontalStraightMatch[horizontalStraightMatch.Count - 1].getColorComponent.getRank;
+            if ((int)rank == lastRankValue + 1)
+            {
+                horizontalStraightMatch.Add(gridCodes[i, y]);
+            }
+            else if (rank != currentRank)
+            {
+                break;
+            }
+        }
+
+        for (int i = x - 1; i >= 0; i--)
+        {
+            if (gridCodes[i, y].getCodeType == CodeType.EMPTY) break;
+
+            CodeColor.Rank rank = gridCodes[i, y].getColorComponent.getRank;
+            CodeColor.Suit suit = gridCodes[i, y].getColorComponent.getSuit;
+
+            if (rank == currentRank)
+            {
+                horizontalRankMatch.Add(gridCodes[i, y]);
+            }
+
+            if (suit == currentSuit)
+            {
+                horizontalSuitMatch.Add(gridCodes[i, y]);
+            }
+
+            int firstRankValue = (int)horizontalStraightMatch[0].getColorComponent.getRank;
+            if ((int)rank == firstRankValue - 1)
+            {
+                horizontalStraightMatch.Insert(0, gridCodes[i, y]);
+            }
+            else if (rank != currentRank)
+            {
+                break;
+            }
+        }
+
+        int rankCount = horizontalRankMatch.Count;
+        int suitCount = horizontalSuitMatch.Count;
+        int straightCount = horizontalStraightMatch.Count;
+
+        if (rankCount >= 5)
+        {
+            result.handType = HandType.FOUR_OF_A_KIND;
+            result.isRainbow = true;
+            result.matchedCodes = horizontalRankMatch;
+        }
+        else if (rankCount == 4)
+        {
+            result.handType = HandType.FOUR_OF_A_KIND;
+            result.isColumnClear = true;
+            result.matchedCodes = horizontalRankMatch;
+        }
+        else if (rankCount == 3)
+        {
+            result.handType = HandType.THREE_OF_A_KIND;
+            result.matchedCodes = horizontalRankMatch;
+        }
+        else if (suitCount >= 5)
+        {
+            List<CodeColor.Rank> ranks = new List<CodeColor.Rank>();
+            List<CodeColor.Suit> suits = new List<CodeColor.Suit>();
+            foreach (CodePrefab c in horizontalSuitMatch)
+            {
+                ranks.Add(c.getColorComponent.getRank);
+                suits.Add(c.getColorComponent.getSuit);
+            }
+
+            if (IsRoyalFlush(ranks, suits))
+            {
+                result.handType = HandType.ROYAL_FLUSH;
+                result.isRainbow = true;
+                result.matchedCodes = horizontalSuitMatch;
+            }
+            else if (IsStraight(ranks))
+            {
+                result.handType = HandType.STRAIGHT_FLUSH;
+                result.isRainbow = true;
+                result.matchedCodes = horizontalSuitMatch;
+            }
+            else
+            {
+                result.handType = HandType.FLUSH;
+                result.matchedCodes = horizontalSuitMatch;
+            }
+        }
+        else if (straightCount >= 5)
+        {
+            List<CodeColor.Rank> ranks = new List<CodeColor.Rank>();
+            foreach (CodePrefab c in horizontalStraightMatch)
+            {
+                ranks.Add(c.getColorComponent.getRank);
+            }
+            if (IsStraight(ranks))
+            {
+                result.handType = HandType.STRAIGHT;
+                result.matchedCodes = horizontalStraightMatch;
+            }
+        }
+        else if (rankCount == 2)
+        {
+            result.handType = HandType.ONE_PAIR;
+            result.matchedCodes = horizontalRankMatch;
+        }
+
+        if (result.matchedCodes.Count > 0)
+        {
+            result.matchCount = result.matchedCodes.Count;
+            result.rank = currentRank;
+            result.suit = currentSuit;
+            result.centerX = x;
+            result.centerY = y;
+        }
+
+        return result;
+    }
+
+    private MatchResult CheckVerticalMatch(int x, int y)
+    {
+        MatchResult result = new MatchResult();
+        result.matchedCodes = new List<CodePrefab>();
+        result.handType = HandType.HIGH_CARD;
+        result.isRainbow = false;
+        result.isColumnClear = false;
+
+        if (gridCodes[x, y].getCodeType == CodeType.EMPTY)
+        {
+            return result;
+        }
+
+        CodeColor.Rank currentRank = gridCodes[x, y].getColorComponent.getRank;
+        CodeColor.Suit currentSuit = gridCodes[x, y].getColorComponent.getSuit;
+
+        List<CodePrefab> verticalRankMatch = new List<CodePrefab>();
+        List<CodePrefab> verticalSuitMatch = new List<CodePrefab>();
+        List<CodePrefab> verticalStraightMatch = new List<CodePrefab>();
+
+        verticalRankMatch.Add(gridCodes[x, y]);
+        verticalSuitMatch.Add(gridCodes[x, y]);
+        verticalStraightMatch.Add(gridCodes[x, y]);
+
+        for (int i = y + 1; i < Grid_V; i++)
+        {
+            if (gridCodes[x, i].getCodeType == CodeType.EMPTY) break;
+
+            CodeColor.Rank rank = gridCodes[x, i].getColorComponent.getRank;
+            CodeColor.Suit suit = gridCodes[x, i].getColorComponent.getSuit;
+
+            if (rank == currentRank)
+            {
+                verticalRankMatch.Add(gridCodes[x, i]);
+            }
+
+            if (suit == currentSuit)
+            {
+                verticalSuitMatch.Add(gridCodes[x, i]);
+            }
+
+            int lastRankValue = (int)verticalStraightMatch[verticalStraightMatch.Count - 1].getColorComponent.getRank;
+            if ((int)rank == lastRankValue + 1)
+            {
+                verticalStraightMatch.Add(gridCodes[x, i]);
+            }
+            else if (rank != currentRank)
+            {
+                break;
+            }
+        }
+
+        for (int i = y - 1; i >= 0; i--)
+        {
+            if (gridCodes[x, i].getCodeType == CodeType.EMPTY) break;
+
+            CodeColor.Rank rank = gridCodes[x, i].getColorComponent.getRank;
+            CodeColor.Suit suit = gridCodes[x, i].getColorComponent.getSuit;
+
+            if (rank == currentRank)
+            {
+                verticalRankMatch.Add(gridCodes[x, i]);
+            }
+
+            if (suit == currentSuit)
+            {
+                verticalSuitMatch.Add(gridCodes[x, i]);
+            }
+
+            int firstRankValue = (int)verticalStraightMatch[0].getColorComponent.getRank;
+            if ((int)rank == firstRankValue - 1)
+            {
+                verticalStraightMatch.Insert(0, gridCodes[x, i]);
+            }
+            else if (rank != currentRank)
+            {
+                break;
+            }
+        }
+
+        int rankCount = verticalRankMatch.Count;
+        int suitCount = verticalSuitMatch.Count;
+        int straightCount = verticalStraightMatch.Count;
+
+        if (rankCount >= 5)
+        {
+            result.handType = HandType.FOUR_OF_A_KIND;
+            result.isRainbow = true;
+            result.matchedCodes = verticalRankMatch;
+        }
+        else if (rankCount == 4)
+        {
+            result.handType = HandType.FOUR_OF_A_KIND;
+            result.isColumnClear = true;
+            result.matchedCodes = verticalRankMatch;
+        }
+        else if (rankCount == 3)
+        {
+            result.handType = HandType.THREE_OF_A_KIND;
+            result.matchedCodes = verticalRankMatch;
+        }
+        else if (suitCount >= 5)
+        {
+            List<CodeColor.Rank> ranks = new List<CodeColor.Rank>();
+            List<CodeColor.Suit> suits = new List<CodeColor.Suit>();
+            foreach (CodePrefab c in verticalSuitMatch)
+            {
+                ranks.Add(c.getColorComponent.getRank);
+                suits.Add(c.getColorComponent.getSuit);
+            }
+
+            if (IsRoyalFlush(ranks, suits))
+            {
+                result.handType = HandType.ROYAL_FLUSH;
+                result.isRainbow = true;
+                result.matchedCodes = verticalSuitMatch;
+            }
+            else if (IsStraight(ranks))
+            {
+                result.handType = HandType.STRAIGHT_FLUSH;
+                result.isRainbow = true;
+                result.matchedCodes = verticalSuitMatch;
+            }
+            else
+            {
+                result.handType = HandType.FLUSH;
+                result.matchedCodes = verticalSuitMatch;
+            }
+        }
+        else if (straightCount >= 5)
+        {
+            List<CodeColor.Rank> ranks = new List<CodeColor.Rank>();
+            foreach (CodePrefab c in verticalStraightMatch)
+            {
+                ranks.Add(c.getColorComponent.getRank);
+            }
+            if (IsStraight(ranks))
+            {
+                result.handType = HandType.STRAIGHT;
+                result.matchedCodes = verticalStraightMatch;
+            }
+        }
+        else if (rankCount == 2)
+        {
+            result.handType = HandType.ONE_PAIR;
+            result.matchedCodes = verticalRankMatch;
+        }
+
+        if (result.matchedCodes.Count > 0)
+        {
+            result.matchCount = result.matchedCodes.Count;
+            result.rank = currentRank;
+            result.suit = currentSuit;
+            result.centerX = x;
+            result.centerY = y;
+        }
+
+        return result;
+    }
+
     public MatchResult getMatchResult(CodePrefab code, int x, int y)
     {
         MatchResult result = new MatchResult();
@@ -366,152 +735,64 @@ public class Grid : MonoBehaviour {
             return result;
         }
 
-        CodeColor.Rank currentRank = code.getColorComponent.getRank;
-        CodeColor.Suit currentSuit = code.getColorComponent.getSuit;
+        MatchResult horizontalResult = CheckHorizontalMatch(x, y);
+        MatchResult verticalResult = CheckVerticalMatch(x, y);
 
-        List<CodePrefab> horizontalRankMatch = new List<CodePrefab>();
-        List<CodePrefab> verticalRankMatch = new List<CodePrefab>();
-        List<CodePrefab> horizontalSuitMatch = new List<CodePrefab>();
-        List<CodePrefab> verticalSuitMatch = new List<CodePrefab>();
-
-        for (int i = x + 1; i < Grid_H; i++)
+        if (horizontalResult.handType > verticalResult.handType)
         {
-            if (gridCodes[i, y].getCodeType != CodeType.EMPTY)
-            {
-                if (gridCodes[i, y].getColorComponent.getRank == currentRank)
-                {
-                    horizontalRankMatch.Add(gridCodes[i, y]);
-                }
-                else
-                {
-                    break;
-                }
-            }
-            else
-            {
-                break;
-            }
+            result = horizontalResult;
+        }
+        else if (verticalResult.handType > HandType.HIGH_CARD)
+        {
+            result = verticalResult;
+        }
+        else if (horizontalResult.handType > HandType.HIGH_CARD)
+        {
+            result = horizontalResult;
         }
 
-        for (int i = x - 1; i >= 0; i--)
+        if (horizontalResult.handType == verticalResult.handType && 
+            horizontalResult.handType != HandType.HIGH_CARD && 
+            verticalResult.handType != HandType.HIGH_CARD)
         {
-            if (gridCodes[i, y].getCodeType != CodeType.EMPTY)
+            HashSet<CodePrefab> combined = new HashSet<CodePrefab>();
+            foreach (CodePrefab c in horizontalResult.matchedCodes)
             {
-                if (gridCodes[i, y].getColorComponent.getRank == currentRank)
-                {
-                    horizontalRankMatch.Add(gridCodes[i, y]);
-                }
-                else
-                {
-                    break;
-                }
+                combined.Add(c);
             }
-            else
+            foreach (CodePrefab c in verticalResult.matchedCodes)
             {
-                break;
+                combined.Add(c);
             }
-        }
-
-        for (int i = y + 1; i < Grid_V; i++)
-        {
-            if (gridCodes[x, i].getCodeType != CodeType.EMPTY)
-            {
-                if (gridCodes[x, i].getColorComponent.getRank == currentRank)
-                {
-                    verticalRankMatch.Add(gridCodes[x, i]);
-                }
-                else
-                {
-                    break;
-                }
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        for (int i = y - 1; i >= 0; i--)
-        {
-            if (gridCodes[x, i].getCodeType != CodeType.EMPTY)
-            {
-                if (gridCodes[x, i].getColorComponent.getRank == currentRank)
-                {
-                    verticalRankMatch.Add(gridCodes[x, i]);
-                }
-                else
-                {
-                    break;
-                }
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        int hRankCount = horizontalRankMatch.Count;
-        int vRankCount = verticalRankMatch.Count;
-        int totalRankCount = 1 + hRankCount + vRankCount;
-
-        bool hasRankMatch = false;
-        if (hRankCount >= 2 || vRankCount >= 2)
-        {
-            hasRankMatch = true;
-            
-            if (hRankCount >= 2)
-            {
-                foreach (CodePrefab c in horizontalRankMatch)
-                {
-                    if (!result.matchedCodes.Contains(c))
-                    {
-                        result.matchedCodes.Add(c);
-                    }
-                }
-            }
-            
-            if (vRankCount >= 2)
-            {
-                foreach (CodePrefab c in verticalRankMatch)
-                {
-                    if (!result.matchedCodes.Contains(c))
-                    {
-                        result.matchedCodes.Add(c);
-                    }
-                }
-            }
-            
-            if (!result.matchedCodes.Contains(code))
-            {
-                result.matchedCodes.Add(code);
-            }
-        }
-
-        if (hasRankMatch)
-        {
+            result.matchedCodes = new List<CodePrefab>(combined);
             result.matchCount = result.matchedCodes.Count;
-            result.rank = currentRank;
-            result.suit = currentSuit;
-            result.centerX = x;
-            result.centerY = y;
+        }
 
+        if (result.handType >= HandType.THREE_OF_A_KIND || 
+            result.handType == HandType.STRAIGHT || 
+            result.handType == HandType.FLUSH)
+        {
             if (result.matchCount >= 5)
             {
-                result.handType = HandType.FOUR_OF_A_KIND;
                 result.isRainbow = true;
             }
-            else if (result.matchCount == 4)
+            else if (result.matchCount == 4 && result.handType == HandType.FOUR_OF_A_KIND)
             {
-                result.handType = HandType.THREE_OF_A_KIND;
                 result.isColumnClear = true;
-            }
-            else if (result.matchCount == 3)
-            {
-                result.handType = HandType.THREE_OF_A_KIND;
             }
         }
 
         return result;
+    }
+
+    private bool IsValidHandToClear(HandType handType)
+    {
+        if (handType == HandType.HIGH_CARD) return false;
+        if (handType == HandType.ONE_PAIR) return false;
+        
+        return handType >= HandType.THREE_OF_A_KIND ||
+               handType == HandType.STRAIGHT ||
+               handType == HandType.FLUSH;
     }
 
     public List<CodePrefab> getMatch(CodePrefab code, int x, int y)
@@ -523,90 +804,11 @@ public class Grid : MonoBehaviour {
             return codeMatch;
         }
 
-        CodeColor.Rank currentRank = code.getColorComponent.getRank;
-        List<CodePrefab> horizontalCode = new List<CodePrefab>();
-        List<CodePrefab> verticalCode = new List<CodePrefab>();
-        bool isH = false;
-        bool isV = false;
+        MatchResult result = getMatchResult(code, x, y);
 
-        for (int i = x + 1; i < Grid_H; i++)
+        if (IsValidHandToClear(result.handType))
         {
-            if (gridCodes[i, y].getCodeType != CodeType.EMPTY && gridCodes[i, y].getColorComponent.getRank == currentRank)
-            {
-                horizontalCode.Add(gridCodes[i, y]);
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        for (int i = x - 1; i >= 0; i--)
-        {
-            if (gridCodes[i, y].getCodeType != CodeType.EMPTY && gridCodes[i, y].getColorComponent.getRank == currentRank)
-            {
-                horizontalCode.Add(gridCodes[i, y]);
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        for (int i = y + 1; i < Grid_V; i++)
-        {
-            if (gridCodes[x, i].getCodeType != CodeType.EMPTY && gridCodes[x, i].getColorComponent.getRank == currentRank)
-            {
-                verticalCode.Add(gridCodes[x, i]);
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        for (int i = y - 1; i >= 0; i--)
-        {
-            if (gridCodes[x, i].getCodeType != CodeType.EMPTY && gridCodes[x, i].getColorComponent.getRank == currentRank)
-            {
-                verticalCode.Add(gridCodes[x, i]);
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        if (horizontalCode.Count >= 2)
-        {
-            isH = true;
-            foreach (CodePrefab c in horizontalCode)
-            {
-                if (!codeMatch.Contains(c))
-                {
-                    codeMatch.Add(c);
-                }
-            }
-        }
-
-        if (verticalCode.Count >= 2)
-        {
-            isV = true;
-            foreach (CodePrefab c in verticalCode)
-            {
-                if (!codeMatch.Contains(c))
-                {
-                    codeMatch.Add(c);
-                }
-            }
-        }
-
-        if (isH || isV)
-        {
-            if (!codeMatch.Contains(code))
-            {
-                codeMatch.Add(code);
-            }
+            codeMatch = result.matchedCodes;
         }
 
         return codeMatch;
