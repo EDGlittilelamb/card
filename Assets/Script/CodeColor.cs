@@ -62,7 +62,12 @@ public class CodeColor : MonoBehaviour {
     private SpriteRenderer spriteCompent;
     private Transform codeTransform;
 
+    [Header("缩放设置")]
+    public bool autoScale = true;
     public float spriteScale = 1.0f;
+    public float targetSize = 1.0f;
+    public bool scaleWithMin = true;
+    public bool showDebugLogs = false;
 
     private void Awake()
     {
@@ -70,11 +75,13 @@ public class CodeColor : MonoBehaviour {
         if (codeTransform != null)
         {
             spriteCompent = codeTransform.GetComponent<SpriteRenderer>();
+            if (showDebugLogs) Debug.Log("[CodeColor] 找到 code 子对象和 SpriteRenderer");
         }
 
         if (spriteCompent == null)
         {
             spriteCompent = GetComponent<SpriteRenderer>();
+            if (showDebugLogs) Debug.Log("[CodeColor] 使用自身的 SpriteRenderer");
         }
 
         cardSpriteDict = new Dictionary<string, Sprite>();
@@ -87,30 +94,79 @@ public class CodeColor : MonoBehaviour {
                 cardSpriteDict.Add(key, cardSprites[i].sprite);
             }
         }
+
+        if (showDebugLogs) Debug.Log("[CodeColor] 加载了 " + cardSprites.Length + " 个扑克牌精灵");
     }
 
     private void Start()
     {
-        AdjustSpriteSize();
+        if (codeTransform == null)
+        {
+            if (showDebugLogs) Debug.LogWarning("[CodeColor] codeTransform 为空，无法应用缩放");
+            return;
+        }
+
+        ApplyScale();
     }
 
-    public void AdjustSpriteSize()
+    public void ApplyScale()
     {
-        if (spriteCompent != null && codeTransform != null)
+        if (codeTransform == null)
         {
-            if (spriteCompent.sprite != null)
+            if (showDebugLogs) Debug.LogWarning("[CodeColor] codeTransform 为空，跳过缩放");
+            return;
+        }
+
+        if (autoScale && spriteCompent != null && spriteCompent.sprite != null)
+        {
+            float spriteWidth = spriteCompent.sprite.bounds.size.x;
+            float spriteHeight = spriteCompent.sprite.bounds.size.y;
+            
+            float scaleX = targetSize / spriteWidth;
+            float scaleY = targetSize / spriteHeight;
+            
+            float baseScale;
+            if (scaleWithMin)
             {
-                float targetSize = 1.0f;
-                float spriteWidth = spriteCompent.sprite.bounds.size.x;
-                float spriteHeight = spriteCompent.sprite.bounds.size.y;
-                
-                float scaleX = targetSize / spriteWidth;
-                float scaleY = targetSize / spriteHeight;
-                
-                float scale = Mathf.Max(scaleX, scaleY) * spriteScale;
-                
-                codeTransform.localScale = new Vector3(scale, scale, 1f);
+                baseScale = Mathf.Min(scaleX, scaleY);
             }
+            else
+            {
+                baseScale = Mathf.Max(scaleX, scaleY);
+            }
+            
+            float finalScale = baseScale * spriteScale;
+            
+            codeTransform.localScale = new Vector3(finalScale, finalScale, 1f);
+            
+            if (showDebugLogs)
+            {
+                Debug.Log("[CodeColor] 自动缩放: 精灵大小(" + spriteWidth + ", " + spriteHeight + 
+                          ") -> 目标大小(" + targetSize + ") -> 缩放(" + finalScale + ")");
+            }
+        }
+        else
+        {
+            codeTransform.localScale = new Vector3(spriteScale, spriteScale, 1f);
+            if (showDebugLogs)
+            {
+                Debug.Log("[CodeColor] 手动缩放: spriteScale = " + spriteScale);
+            }
+        }
+    }
+
+    [ContextMenu("应用当前缩放")]
+    public void ApplyCurrentScale()
+    {
+        ApplyScale();
+    }
+
+    [ContextMenu("重置缩放为1")]
+    public void ResetScale()
+    {
+        if (codeTransform != null)
+        {
+            codeTransform.localScale = Vector3.one;
         }
     }
 
@@ -179,8 +235,12 @@ public class CodeColor : MonoBehaviour {
         string key = GetCardKey(suit, rank);
         if (cardSpriteDict.ContainsKey(key))
         {
-            spriteCompent.sprite = cardSpriteDict[key];
-            AdjustSpriteSize();
+            if (spriteCompent != null)
+            {
+                spriteCompent.sprite = cardSpriteDict[key];
+                if (showDebugLogs) Debug.Log("[CodeColor] 设置精灵: " + GetSuitName(suit) + "-" + GetRankName(rank));
+            }
+            ApplyScale();
         }
         else
         {
@@ -225,7 +285,7 @@ public class CodeColor : MonoBehaviour {
         if (rainbowSprite != null && spriteCompent != null)
         {
             spriteCompent.sprite = rainbowSprite;
-            AdjustSpriteSize();
+            ApplyScale();
         }
     }
 }
