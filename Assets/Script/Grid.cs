@@ -205,9 +205,10 @@ public class Grid : MonoBehaviour {
         {
             if (gridCodes[columnX, y].getCodeType != CodeType.EMPTY)
             {
+                CodePrefab originalCode = gridCodes[columnX, y];
                 scoreManager(1);
                 SpawnNewPiece(columnX, y, CodeType.EMPTY);
-                gridCodes[columnX, y].ClearCode();
+                originalCode.ClearCode();
             }
         }
     }
@@ -225,9 +226,10 @@ public class Grid : MonoBehaviour {
             {
                 if (gridCodes[x, y].getCodeType != CodeType.EMPTY)
                 {
+                    CodePrefab originalCode = gridCodes[x, y];
                     scoreManager(1);
                     SpawnNewPiece(x, y, CodeType.EMPTY);
-                    gridCodes[x, y].ClearCode();
+                    originalCode.ClearCode();
                 }
             }
         }
