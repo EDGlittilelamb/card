@@ -85,13 +85,23 @@ public class CodeMove : MonoBehaviour {
     {
         if (!isMoveing)
         {
-            CodePrefabCompent.getGrid.DownCode(CodePrefabCompent);
+            if (CodePrefabCompent.getGrid.isTestMode)
+            {
+                if (CodePrefabCompent.getCodeType != Grid.CodeType.EMPTY)
+                {
+                    CodePrefabCompent.getColorComponent.CycleColor();
+                }
+            }
+            else
+            {
+                CodePrefabCompent.getGrid.DownCode(CodePrefabCompent);
+            }
         }
     }
     //鼠标指向时
     private void OnMouseEnter()
     {
-        if (!isMoveing) {
+        if (!isMoveing && !CodePrefabCompent.getGrid.isTestMode) {
             CodePrefabCompent.getGrid.EnterCode(CodePrefabCompent);
         }
     }
@@ -99,6 +109,9 @@ public class CodeMove : MonoBehaviour {
     //鼠标抬起时
     private void OnMouseUp()
     {
-        CodePrefabCompent.getGrid.UpCode();
+        if (!CodePrefabCompent.getGrid.isTestMode)
+        {
+            CodePrefabCompent.getGrid.UpCode();
+        }
     }
 }
